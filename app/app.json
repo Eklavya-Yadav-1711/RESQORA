@@ -1,0 +1,121 @@
+{
+  "expo": {
+    "name": "RESQURA",
+    "slug": "resqora",
+    "icon": "./assets/icon.png",
+    "version": "2.0.2",
+    "runtimeVersion": "2.0.2",
+    "updates": {
+      "url": "https://u.expo.dev/c8f3439c-aa58-4004-9ddf-6336e4f46c3b",
+      "enabled": true,
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "splash": {
+      "backgroundColor": "#0a1628"
+    },
+    "scheme": "resqura",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.resqura.app",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "RESQURA needs your location to alert nearby responders in an emergency.",
+        "NSLocationAlwaysUsageDescription": "RESQURA needs background location to keep you protected at all times.",
+        "NSCameraUsageDescription": "RESQURA lets you photograph the scene so nearby responders know what they are coming to.",
+        "NSPhotoLibraryUsageDescription": "RESQURA lets you attach one photo to your emergency alert.",
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": true
+        },
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.resqura.app",
+      "googleServicesFile": "./google-services.json",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#0A1628"
+      },
+      "permissions": [
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.VIBRATE",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.CAMERA",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.BLUETOOTH_SCAN",
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.BLUETOOTH_ADVERTISE",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.BLUETOOTH",
+        "android.permission.BLUETOOTH_ADMIN",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+      ],
+      "versionCode": 4,
+      "usesCleartextTraffic": false
+    },
+    "web": {
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "RESQURA needs location access to protect you."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "RESQURA lets you attach one photo to your emergency alert.",
+          "cameraPermission": "RESQURA lets you photograph the scene so nearby responders know what they are coming to."
+        }
+      ],
+      "expo-font",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#EF4444",
+          "defaultChannel": "sos-alerts"
+        }
+      ],
+      [
+        "react-native-ble-plx",
+        {
+          "isBackgroundEnabled": false,
+          "modes": [
+            "peripheral",
+            "central"
+          ],
+          "bluetoothAlwaysPermission": "RESQURA uses Bluetooth to exchange emergency SOS messages with nearby RESQURA phones."
+        }
+      ],
+      "expo-status-bar",
+      "expo-audio",
+      "expo-video"
+    ],
+    "experiments": {
+      "typedRoutes": false
+    },
+    "extra": {
+      "router": {},
+      "supabaseUrl": "https://zwvpqwudjvceusdcrdgv.supabase.co",
+      "supabasePublishableKey": "sb_publishable_tr50sOq2OTQa8ZDt66mbHg_HHnacqB6",
+      "apiUrl": "https://zwvpqwudjvceusdcrdgv.supabase.co/functions/v1/api",
+      "eas": {
+        "projectId": "c8f3439c-aa58-4004-9ddf-6336e4f46c3b"
+      }
+    },
+    "notification": {
+      "color": "#EF4444",
+      "androidMode": "default"
+    }
+  }
+}

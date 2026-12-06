@@ -1,0 +1,267 @@
+{
+  "frames": [
+    {
+      "name": "Empty message",
+      "jsonBytes": 422,
+      "base64Chars": 564,
+      "frames": 41,
+      "payloadPerFrame": 14,
+      "wireBytes": 801
+    },
+    {
+      "name": "Default message (35 chars)",
+      "jsonBytes": 457,
+      "base64Chars": 612,
+      "frames": 44,
+      "payloadPerFrame": 14,
+      "wireBytes": 867
+    },
+    {
+      "name": "150-char message",
+      "jsonBytes": 572,
+      "base64Chars": 764,
+      "frames": 55,
+      "payloadPerFrame": 14,
+      "wireBytes": 1085
+    },
+    {
+      "name": "300-char ASCII (max)",
+      "jsonBytes": 722,
+      "base64Chars": 964,
+      "frames": 69,
+      "payloadPerFrame": 14,
+      "wireBytes": 1369
+    },
+    {
+      "name": "300-char Devanagari (max)",
+      "jsonBytes": 1322,
+      "base64Chars": 1764,
+      "frames": 147,
+      "payloadPerFrame": 12,
+      "wireBytes": 2832
+    }
+  ],
+  "reassembly": {
+    "trials": 1000,
+    "success": 979,
+    "failures": 21,
+    "failSamples": [
+      {
+        "err": "Malformed Bluetooth frame",
+        "last": "62/62:==",
+        "n": 62
+      },
+      {
+        "err": "Malformed Bluetooth frame",
+        "last": "68/68:==",
+        "n": 68
+      },
+      {
+        "err": "Malformed Bluetooth frame",
+        "last": "58/58:==",
+        "n": 58
+      }
+    ]
+  },
+  "lengthSweep": {
+    "lengths": 301,
+    "inOrderFailures": 14,
+    "finalFramePaddingOnly": 14
+  },
+  "faults": [
+    [
+      "Missing one frame",
+      "incomplete (no packet)"
+    ],
+    [
+      "Conflicting duplicate frame",
+      "rejected: Conflicting duplicate Bluetooth frame"
+    ],
+    [
+      "Malformed frame header",
+      "rejected: Malformed Bluetooth frame"
+    ],
+    [
+      "hopCount = 1 (multi-hop) packet",
+      "rejected: Only single-hop SOS packets are supported"
+    ],
+    [
+      "Latitude out of range",
+      "rejected: Invalid original latitude"
+    ],
+    [
+      "301-char message",
+      "rejected: SOS message is too long"
+    ]
+  ],
+  "areaKm2": 904,
+  "radius": [
+    {
+      "density": 2,
+      "users": 1807,
+      "radius": 0.5,
+      "mean": 1.7,
+      "median": 2,
+      "zeroPct": 18.4,
+      "expected": 1.6
+    },
+    {
+      "density": 2,
+      "users": 1807,
+      "radius": 1,
+      "mean": 6.1,
+      "median": 6,
+      "zeroPct": 0,
+      "expected": 6.3
+    },
+    {
+      "density": 2,
+      "users": 1807,
+      "radius": 2,
+      "mean": 24.7,
+      "median": 25,
+      "zeroPct": 0,
+      "expected": 25.1
+    },
+    {
+      "density": 2,
+      "users": 1807,
+      "radius": 3,
+      "mean": 55.2,
+      "median": 55,
+      "zeroPct": 0,
+      "expected": 56.5
+    },
+    {
+      "density": 5,
+      "users": 4519,
+      "radius": 0.5,
+      "mean": 3.9,
+      "median": 4,
+      "zeroPct": 1.8,
+      "expected": 3.9
+    },
+    {
+      "density": 5,
+      "users": 4519,
+      "radius": 1,
+      "mean": 15.7,
+      "median": 16,
+      "zeroPct": 0,
+      "expected": 15.7
+    },
+    {
+      "density": 5,
+      "users": 4519,
+      "radius": 2,
+      "mean": 62.5,
+      "median": 63,
+      "zeroPct": 0,
+      "expected": 62.8
+    },
+    {
+      "density": 5,
+      "users": 4519,
+      "radius": 3,
+      "mean": 141.5,
+      "median": 141,
+      "zeroPct": 0,
+      "expected": 141.4
+    },
+    {
+      "density": 10,
+      "users": 9037,
+      "radius": 0.5,
+      "mean": 7.8,
+      "median": 8,
+      "zeroPct": 1,
+      "expected": 7.9
+    },
+    {
+      "density": 10,
+      "users": 9037,
+      "radius": 1,
+      "mean": 31.2,
+      "median": 31,
+      "zeroPct": 0,
+      "expected": 31.4
+    },
+    {
+      "density": 10,
+      "users": 9037,
+      "radius": 2,
+      "mean": 125.1,
+      "median": 124,
+      "zeroPct": 0,
+      "expected": 125.7
+    },
+    {
+      "density": 10,
+      "users": 9037,
+      "radius": 3,
+      "mean": 282.9,
+      "median": 285,
+      "zeroPct": 0,
+      "expected": 282.7
+    },
+    {
+      "density": 25,
+      "users": 22593,
+      "radius": 0.5,
+      "mean": 19.5,
+      "median": 19,
+      "zeroPct": 1.6,
+      "expected": 19.6
+    },
+    {
+      "density": 25,
+      "users": 22593,
+      "radius": 1,
+      "mean": 76.9,
+      "median": 75,
+      "zeroPct": 0,
+      "expected": 78.5
+    },
+    {
+      "density": 25,
+      "users": 22593,
+      "radius": 2,
+      "mean": 314,
+      "median": 312,
+      "zeroPct": 0,
+      "expected": 314.2
+    },
+    {
+      "density": 25,
+      "users": 22593,
+      "radius": 3,
+      "mean": 698.9,
+      "median": 698,
+      "zeroPct": 0,
+      "expected": 706.9
+    }
+  ],
+  "query": [
+    {
+      "users": 5000,
+      "scanMs": 0.195,
+      "gridMs": 0.015,
+      "speedup": 12.9,
+      "sameResults": true
+    },
+    {
+      "users": 50000,
+      "scanMs": 1.828,
+      "gridMs": 0.255,
+      "speedup": 7.2,
+      "sameResults": true
+    },
+    {
+      "users": 500000,
+      "scanMs": 19.508,
+      "gridMs": 4.265,
+      "speedup": 4.6,
+      "sameResults": true
+    }
+  ]
+}

@@ -1,0 +1,301 @@
+{
+  "frames": [
+    {
+      "name": "Empty message",
+      "jsonBytes": 422,
+      "base64Chars": 564,
+      "frames": 41,
+      "payloadPerFrame": 14,
+      "wireBytes": 801
+    },
+    {
+      "name": "Default message (35 chars)",
+      "jsonBytes": 457,
+      "base64Chars": 612,
+      "frames": 44,
+      "payloadPerFrame": 14,
+      "wireBytes": 867
+    },
+    {
+      "name": "150-char message",
+      "jsonBytes": 572,
+      "base64Chars": 764,
+      "frames": 55,
+      "payloadPerFrame": 14,
+      "wireBytes": 1085
+    },
+    {
+      "name": "300-char ASCII (max)",
+      "jsonBytes": 722,
+      "base64Chars": 964,
+      "frames": 69,
+      "payloadPerFrame": 14,
+      "wireBytes": 1369
+    },
+    {
+      "name": "300-char Devanagari (max)",
+      "jsonBytes": 1322,
+      "base64Chars": 1764,
+      "frames": 147,
+      "payloadPerFrame": 12,
+      "wireBytes": 2832
+    }
+  ],
+  "reassembly": {
+    "trials": 1000,
+    "success": 1000,
+    "failures": 0,
+    "failSamples": []
+  },
+  "lengthSweep": {
+    "lengths": 301,
+    "inOrderFailures": 0,
+    "finalFramePaddingOnly": 14
+  },
+  "faults": [
+    [
+      "Missing one frame",
+      "incomplete (no packet)"
+    ],
+    [
+      "Conflicting duplicate frame",
+      "rejected: Conflicting duplicate Bluetooth frame"
+    ],
+    [
+      "Malformed frame header",
+      "rejected: Malformed Bluetooth frame"
+    ],
+    [
+      "hopCount = 1 (multi-hop) packet",
+      "rejected: Only single-hop SOS packets are supported"
+    ],
+    [
+      "Latitude out of range",
+      "rejected: Invalid original latitude"
+    ],
+    [
+      "301-char message",
+      "rejected: SOS message is too long"
+    ]
+  ],
+  "areaKm2": 904,
+  "radius": [
+    {
+      "density": 0.1,
+      "users": 90,
+      "radius": 0.5,
+      "mean": 0.1,
+      "median": 0,
+      "zeroPct": 90.6,
+      "expected": 0.1
+    },
+    {
+      "density": 0.1,
+      "users": 90,
+      "radius": 1,
+      "mean": 0.4,
+      "median": 0,
+      "zeroPct": 69.8,
+      "expected": 0.3
+    },
+    {
+      "density": 0.1,
+      "users": 90,
+      "radius": 2,
+      "mean": 1.4,
+      "median": 1,
+      "zeroPct": 25.8,
+      "expected": 1.3
+    },
+    {
+      "density": 0.1,
+      "users": 90,
+      "radius": 3,
+      "mean": 2.9,
+      "median": 3,
+      "zeroPct": 2.6,
+      "expected": 2.8
+    },
+    {
+      "density": 0.25,
+      "users": 226,
+      "radius": 0.5,
+      "mean": 0.1,
+      "median": 0,
+      "zeroPct": 86.4,
+      "expected": 0.2
+    },
+    {
+      "density": 0.25,
+      "users": 226,
+      "radius": 1,
+      "mean": 0.8,
+      "median": 1,
+      "zeroPct": 40.4,
+      "expected": 0.8
+    },
+    {
+      "density": 0.25,
+      "users": 226,
+      "radius": 2,
+      "mean": 3,
+      "median": 3,
+      "zeroPct": 3,
+      "expected": 3.1
+    },
+    {
+      "density": 0.25,
+      "users": 226,
+      "radius": 3,
+      "mean": 6.8,
+      "median": 7,
+      "zeroPct": 0,
+      "expected": 7.1
+    },
+    {
+      "density": 0.5,
+      "users": 452,
+      "radius": 0.5,
+      "mean": 0.4,
+      "median": 0,
+      "zeroPct": 68.8,
+      "expected": 0.4
+    },
+    {
+      "density": 0.5,
+      "users": 452,
+      "radius": 1,
+      "mean": 1.4,
+      "median": 1,
+      "zeroPct": 26.6,
+      "expected": 1.6
+    },
+    {
+      "density": 0.5,
+      "users": 452,
+      "radius": 2,
+      "mean": 6,
+      "median": 6,
+      "zeroPct": 0,
+      "expected": 6.3
+    },
+    {
+      "density": 0.5,
+      "users": 452,
+      "radius": 3,
+      "mean": 13.5,
+      "median": 13,
+      "zeroPct": 0,
+      "expected": 14.1
+    },
+    {
+      "density": 1,
+      "users": 904,
+      "radius": 0.5,
+      "mean": 0.8,
+      "median": 1,
+      "zeroPct": 43.2,
+      "expected": 0.8
+    },
+    {
+      "density": 1,
+      "users": 904,
+      "radius": 1,
+      "mean": 3.1,
+      "median": 3,
+      "zeroPct": 4.2,
+      "expected": 3.1
+    },
+    {
+      "density": 1,
+      "users": 904,
+      "radius": 2,
+      "mean": 12.2,
+      "median": 12,
+      "zeroPct": 0,
+      "expected": 12.6
+    },
+    {
+      "density": 1,
+      "users": 904,
+      "radius": 3,
+      "mean": 27.4,
+      "median": 27,
+      "zeroPct": 0,
+      "expected": 28.3
+    },
+    {
+      "density": 2,
+      "users": 1807,
+      "radius": 0.5,
+      "mean": 1.6,
+      "median": 1,
+      "zeroPct": 19.4,
+      "expected": 1.6
+    },
+    {
+      "density": 2,
+      "users": 1807,
+      "radius": 1,
+      "mean": 6.3,
+      "median": 6,
+      "zeroPct": 0.2,
+      "expected": 6.3
+    },
+    {
+      "density": 2,
+      "users": 1807,
+      "radius": 2,
+      "mean": 25.3,
+      "median": 25,
+      "zeroPct": 0,
+      "expected": 25.1
+    },
+    {
+      "density": 2,
+      "users": 1807,
+      "radius": 3,
+      "mean": 56.5,
+      "median": 56,
+      "zeroPct": 0,
+      "expected": 56.5
+    },
+    {
+      "density": 5,
+      "users": 4519,
+      "radius": 0.5,
+      "mean": 3.8,
+      "median": 4,
+      "zeroPct": 1.6,
+      "expected": 3.9
+    },
+    {
+      "density": 5,
+      "users": 4519,
+      "radius": 1,
+      "mean": 15.4,
+      "median": 15,
+      "zeroPct": 0,
+      "expected": 15.7
+    },
+    {
+      "density": 5,
+      "users": 4519,
+      "radius": 2,
+      "mean": 62.3,
+      "median": 62,
+      "zeroPct": 0,
+      "expected": 62.8
+    },
+    {
+      "density": 5,
+      "users": 4519,
+      "radius": 3,
+      "mean": 139.5,
+      "median": 139,
+      "zeroPct": 0,
+      "expected": 141.4
+    }
+  ],
+  "query": []
+}

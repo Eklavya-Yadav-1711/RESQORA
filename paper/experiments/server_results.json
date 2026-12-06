@@ -1,0 +1,189 @@
+{
+  "latency": [
+    {
+      "N": 1,
+      "trials": 30,
+      "http_p50": 34.16,
+      "http_p95": 42.92,
+      "first_p50": 33.25,
+      "first_p95": 41.93,
+      "all_p50": 33.25,
+      "all_p95": 41.93
+    },
+    {
+      "N": 10,
+      "trials": 30,
+      "http_p50": 35.72,
+      "http_p95": 44.8,
+      "first_p50": 34,
+      "first_p95": 43.45,
+      "all_p50": 34.84,
+      "all_p95": 43.92
+    },
+    {
+      "N": 50,
+      "trials": 30,
+      "http_p50": 36.7,
+      "http_p95": 59.25,
+      "first_p50": 34,
+      "first_p95": 57.27,
+      "all_p50": 35.87,
+      "all_p95": 58.25
+    },
+    {
+      "N": 100,
+      "trials": 30,
+      "http_p50": 31.49,
+      "http_p95": 43.41,
+      "first_p50": 29.68,
+      "first_p95": 41.56,
+      "all_p50": 31.03,
+      "all_p95": 42.92
+    }
+  ],
+  "load": [
+    {
+      "connections": 10,
+      "rps": 186,
+      "p50": 50,
+      "p97_5": 97,
+      "p99": 108,
+      "non2xx": 0,
+      "errors": 0,
+      "timeouts": 0,
+      "total": 1858
+    },
+    {
+      "connections": 50,
+      "rps": 201,
+      "p50": 233,
+      "p97_5": 315,
+      "p99": 2128,
+      "non2xx": 0,
+      "errors": 0,
+      "timeouts": 0,
+      "total": 2010
+    },
+    {
+      "connections": 100,
+      "rps": 198,
+      "p50": 215,
+      "p97_5": 726,
+      "p99": 5027,
+      "non2xx": 0,
+      "errors": 38,
+      "timeouts": 38,
+      "total": 1980
+    },
+    {
+      "connections": 200,
+      "rps": 186,
+      "p50": 201,
+      "p97_5": 1454,
+      "p99": 5564,
+      "non2xx": 0,
+      "errors": 139,
+      "timeouts": 139,
+      "total": 1857
+    },
+    {
+      "connections": 400,
+      "rps": 168,
+      "p50": 216,
+      "p97_5": 2134,
+      "p99": 5819,
+      "non2xx": 0,
+      "errors": 342,
+      "timeouts": 342,
+      "total": 1683
+    }
+  ],
+  "nearbyCount2km": 154,
+  "privacy": [
+    {
+      "id": "P1",
+      "desc": "Read SOS without token",
+      "expect": "401",
+      "got": "401",
+      "pass": true
+    },
+    {
+      "id": "P2",
+      "desc": "Read SOS with forged token",
+      "expect": "401",
+      "got": "401",
+      "pass": true
+    },
+    {
+      "id": "P3",
+      "desc": "Out-of-range user reads active SOS",
+      "expect": "403",
+      "got": "403",
+      "pass": true
+    },
+    {
+      "id": "P4",
+      "desc": "Alerted responder reads active SOS",
+      "expect": "200",
+      "got": "200",
+      "pass": true
+    },
+    {
+      "id": "P5",
+      "desc": "Stranger marks arrival",
+      "expect": "403",
+      "got": "403",
+      "pass": true
+    },
+    {
+      "id": "P6",
+      "desc": "Responder ends victim's SOS",
+      "expect": "403",
+      "got": "403",
+      "pass": true
+    },
+    {
+      "id": "P7",
+      "desc": "Responder reads SOS after closure",
+      "expect": "403/410 (revoked)",
+      "got": "200",
+      "pass": false
+    },
+    {
+      "id": "P8",
+      "desc": "Alerted non-responder reads SOS after closure",
+      "expect": "403/410 (revoked)",
+      "got": "200",
+      "pass": false
+    },
+    {
+      "id": "P9",
+      "desc": "Public link after closure exposes coordinates",
+      "expect": "no coordinates",
+      "got": "coordinates returned",
+      "pass": false
+    },
+    {
+      "id": "P10",
+      "desc": "Socket session opened with an unauthenticated user ID",
+      "expect": "rejected",
+      "got": "accepted",
+      "pass": false
+    }
+  ],
+  "shareTokKeys": [
+    "success",
+    "sosId",
+    "alertedCount",
+    "notifiedOnlineCount",
+    "message",
+    "range",
+    "location",
+    "image",
+    "imageUrl",
+    "hasImage",
+    "shareUrl",
+    "contacts",
+    "alertedUsers"
+  ]
+}

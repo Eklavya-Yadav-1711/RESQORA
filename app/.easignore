@@ -1,0 +1,51 @@
+# Dependencies and generated tooling
+**/node_modules/
+**/.expo/
+**/dist/
+**/web-build/
+supabase/.temp/
+**/.gradle/
+**/.cxx/
+**/build/
+**/Pods/
+android/.gradle/
+android/app/build/
+android/build/
+ios/Pods/
+
+# Local secrets and credentials
+**/.env
+**/.env.*
+!**/.env.example
+**/*.jks
+**/*.keystore
+**/*.p8
+**/*.p12
+**/*.key
+**/*.mobileprovision
+**/*firebase-adminsdk*.json
+**/*service-account*.json
+**/google-services.json
+
+# Local databases and uploaded media
+**/*.db
+**/*.db-shm
+**/*.db-wal
+server/uploads/
+
+# Logs and temporary files
+**/npm-debug.*
+**/yarn-debug.*
+**/yarn-error.*
+**/.DS_Store
+**/*.orig.*
+**/*.log
+
+# Build artifacts
+**/*.apk
+**/*.aab
+**/*.ipa
+**/*.zip
+
+# Include the client Firebase config in the EAS archive, but never in Git.
+!google-services.json

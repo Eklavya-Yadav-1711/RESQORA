@@ -1,0 +1,463 @@
+\documentclass[conference,a4paper]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{makecell}
+\usepackage{pifont}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc,backgrounds}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+\newcommand{\cmark}{\ding{51}}
+\newcommand{\xmark}{--}
+\newcommand{\pmark}{$\circ$}
+\renewcommand{\arraystretch}{1.12}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\begin{document}
+
+\title{RESQORA: Radius-Based Community Emergency Response with Incident-Scoped Sharing and Bluetooth Offline Relay}
+
+\author{\IEEEauthorblockN{Varsha M, Eklavya, and Urvi}
+\IEEEauthorblockA{Department of Artificial Intelligence and Data Science\\
+RNS Institute of Technology, Bengaluru, India}}
+
+\maketitle
+
+\begin{abstract}
+People who are physically close to an emergency can often help before formal services arrive, but they are rarely told that help is needed. This paper presents RESQORA, an implemented mobile platform that alerts registered users inside a configurable radius (2~km by default) of a person who raises an SOS, tracks responder acceptance and arrival, and coordinates them through live location, a single photo or video, and an SOS-scoped group chat. When the SOS sender has no internet connection, RESQORA sends a validated SOS packet over Bluetooth Low Energy (BLE) to a nearby phone, which stores it locally and relays it to the server as a gateway. We define an incident-scoped access model in which emergency data are available only to participants and only while the incident is active, and we evaluate how fully the implementation meets it. On a reference deployment, the median SOS-to-alert latency was 30--36~ms (95th percentile $\le$59~ms) for 1 to 100 connected responders, and all 140 functional checks passed. A spatial simulation over a 904~km$^2$ Bengaluru area shows that a fixed 2-km radius gives a 26\% probability of reaching no one at 0.1 users/km$^2$ and an average of 62 alerted users at 5 users/km$^2$. This motivates the density-adaptive radius we derive. A load test with 5,002 online users showed that the current full-scan radius query saturates at about 200 requests/s, whereas a 1-km grid index answered the same queries 4.6--12.9$\times$ faster. Six of ten authorization tests passed. The four failures show that incident records stay readable after closure. Testing also exposed a BLE framing defect that silently dropped 4.7\% of message lengths, and a one-rule correction restored delivery to 100\%. We describe the fixes and a roadmap for multi-hop media relay, verified volunteer teams, evidence packages for police, live video, risk heatmaps and manipulated-media detection.
+\end{abstract}
+
+\begin{IEEEkeywords}
+emergency response, citizen responders, location-based alerting, location privacy, Bluetooth Low Energy, delay-tolerant relay, crowdsourcing, mobile applications
+\end{IEEEkeywords}
+
+\section{Introduction}
+Emergencies need fast communication, accurate location and coordination between the person who needs help and the people who can provide it. Smartphones combine satellite positioning, cameras, network connectivity and interactive interfaces. Romano \emph{et al.}\ showed that citizens can act as ``human sensors'' who report rich emergency information from their phones~\cite{b1}, and Weinlich \emph{et al.}\ showed that smartphone geolocation can significantly accelerate emergency response when callers cannot state where they are~\cite{b2}.
+
+A second line of work uses phones to activate nearby volunteers. FirstAED selected nearby first responders by GPS and assigned distinct roles~\cite{b3}. GoodSAM alerts trained volunteers to nearby cardiac arrests~\cite{b4}. Later studies measured citizen-responder activation~\cite{b5}, the real-world travel time and distance of lay responders~\cite{b6}, and the association between GoodSAM alert acceptance and survival~\cite{b7}. A scoping review of bystander-alert technologies found alert radii ranging from 200~m to 10~km~\cite{b8}. These systems, however, mostly target out-of-hospital cardiac arrest and trained responders.
+
+RESQORA addresses general-purpose community emergencies, such as personal-safety threats, accidents, medical events and fire, using untrained but registered nearby users. The project began as a user-interface prototype and is now an implemented system with an Expo React Native client, a Supabase Edge Function API, PostgreSQL storage, private media storage and a BLE offline path. This paper reports that implementation and its measured behavior.
+
+This paper makes four contributions:
+\begin{enumerate}
+\item An \emph{incident-scoped access model} for community emergency data, a set of tests that check it, and a measured audit of how far the implementation meets it (Sections~\ref{sec:access} and~\ref{sec:privacy}).
+\item An integrated, implemented workflow, including a store-then-relay BLE protocol that lets an offline phone reach the server through a nearby gateway phone with end-to-end acknowledgement (Sections~\ref{sec:system}--\ref{sec:ble}).
+\item A radius study that quantifies the trade-off between reaching no one and over-alerting, and derives a density-adaptive radius (Section~\ref{sec:radius}).
+\item Latency, load, functional and BLE-protocol results, including two defects found and corrected through testing (Section~\ref{sec:results}).
+\end{enumerate}
+
+\section{Related Work}\label{sec:related}
+\subsection{Mobile Emergency Applications}
+Tan \emph{et al.}\ reviewed 49 crisis-informatics articles on mobile applications and called for more work on citizen engagement, motivation and usability~\cite{b9}. Sukhwani and Shaw assessed 33 freely available disaster-related apps in India and found that most were informational with limited outreach~\cite{b10}. Gaziel-Yablowitz and Schwartz proposed a framework for assessing mobile emergency-intervention apps~\cite{b18}.
+
+\subsection{Citizen Responder Dispatch}
+Haskins \emph{et al.}\ surveyed alerted volunteer responders and reported that 75.6\% saw an alert, 37.7\% accepted it, 27.1\% arrived and 14.3\% provided care~\cite{b19}. Because seeing an alert does not mean acting on it, RESQORA records explicit \emph{alerted}, \emph{responding}, \emph{arrived} and \emph{withdrawn} states. PulsePoint alerts CPR-trained citizens to nearby cardiac arrests through a dispatch-connected app~\cite{b21}. Khalemsky \emph{et al.}\ developed predictive dispatch of volunteer responders from historical behavior~\cite{b20}. In India, the government's \emph{112 India} app includes a SHOUT feature that alerts registered volunteers near a woman or child in distress, alongside the emergency response center. Volunteers are verified by the local police~\cite{b22}. Delhi Police's Himmat Plus sends an SOS with location and audio/video to a police dashboard and chosen contacts~\cite{b23}. Table~\ref{tab:compare} compares these systems with RESQORA.
+
+\subsection{Crowdsourcing and Crisis Mapping}
+Crowd4EMS gathered and geolocated social-media content with volunteer validation~\cite{b11}. Pánek \emph{et al.}\ described a nationwide Ushahidi crisis map~\cite{b12}, Hunt and Specht analyzed 51 crowdsourced mapping deployments~\cite{b13}, and Tavra \emph{et al.}\ showed how crowdsourced geographic information supported situational awareness in the 2017 Split wildfire while raising credibility and privacy concerns~\cite{b14}.
+
+\subsection{Location Privacy and Adoption}
+Ghinita \emph{et al.}\ built a location-based alert system with a tunable privacy--performance trade-off~\cite{b15}. Simão \emph{et al.}\ enforced declarative location-privacy policies in middleware~\cite{b16}. Budi \emph{et al.}\ found that trust, fear of crime and privacy concerns predicted the intention to use location-based emergency apps~\cite{b17}.
+
+\subsection{Infrastructure-Less Communication}
+When cellular networks fail, multihop ad hoc and delay-tolerant networks can still carry critical messages~\cite{b24}. BLE is attractive for phones because of its low power use, and it supports mesh topologies~\cite{b25}. RESQORA currently uses a single BLE hop to an internet-connected gateway. Multi-hop relay is future work (Section~\ref{sec:future}).
+
+\begin{table*}[t]
+\centering
+\caption{Feature comparison of community emergency alerting systems (\cmark\ = documented in the cited source; \pmark\ = partial; \xmark\ = not documented)}
+\label{tab:compare}
+\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccccccc}
+\toprule
+System & \makecell{Nearby-citizen\\radius alert} & \makecell{Verified\\responders} & \makecell{Accept/arrive\\states} & \makecell{Two-way live\\tracking} & \makecell{Media from\\sender} & \makecell{No-internet\\path} & Scope \\
+\midrule
+GoodSAM \cite{b4,b7} & \cmark & \cmark & \cmark & \xmark & \xmark & \xmark & Cardiac arrest \\
+PulsePoint \cite{b21} & \cmark & \cmark\ (CPR-trained) & \xmark & \xmark & \xmark & \xmark & Cardiac arrest \\
+112 India -- SHOUT \cite{b22} & \cmark & \cmark\ (police KYC) & \xmark & \xmark & \xmark & \pmark\ (panic call) & Women, children \\
+Himmat Plus \cite{b23} & \xmark & n/a & \xmark & \xmark & \cmark & \xmark & Women's safety \\
+\textbf{RESQORA (this work)} & \cmark & \xmark\ (planned) & \cmark & \cmark & \cmark & \cmark\ (BLE relay) & General purpose \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{System Design}\label{sec:system}
+\subsection{Architecture}
+Fig.~\ref{fig:arch} shows the architecture. The mobile client is built with Expo SDK~57, React Native~0.86 and Expo Router, and is distributed as a signed Android build. The API is a Supabase Edge Function written in TypeScript on Deno. It issues signed tokens (HS256, bcrypt-hashed passwords), validates every request and is the only component that holds the database service-role key. Data are stored in PostgreSQL with row-level security enabled, so the public client keys cannot read the tables directly. Media are kept in a private storage bucket and served through short-lived signed URLs. Supabase Realtime pushes changes to SOS sessions, and polling provides a fallback. Maps use OpenStreetMap tiles rendered with Leaflet inside a WebView, so no proprietary map key is required.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\scriptsize,
+ box/.style={draw, rounded corners=2pt, align=center, minimum height=8mm, text width=20mm, fill=gray!8},
+ sbox/.style={draw, rounded corners=2pt, align=center, minimum height=8mm, text width=16mm, fill=white},
+ arr/.style={-{Stealth[length=1.6mm]}, thick}]
+\node[box] (send) at (0,0) {SOS sender app\\GPS, message, media};
+\node[box] (gw) at (29mm,0) {BLE gateway phone\\(store, then relay)};
+\node[box] (resp) at (58mm,0) {Responder apps\\alert, navigate, chat};
+\node[box, text width=62mm] (api) at (29mm,-15mm) {Supabase Edge Function API (Deno/TypeScript)\\auth, validation, radius matching, access checks};
+\node[sbox] (db) at (0,-31mm) {PostgreSQL\\sessions, chat};
+\node[sbox] (st) at (19.5mm,-31mm) {Private storage\\signed URLs};
+\node[sbox] (rt) at (39mm,-31mm) {Realtime +\\Expo push (FCM)};
+\node[sbox] (web) at (58.5mm,-31mm) {Public read-only\\tracking link};
+\draw[arr, dashed] (send) -- node[above]{BLE} (gw);
+\draw[arr] (send.south) -- node[left]{HTTPS} (send.south|-api.north);
+\draw[arr] (gw.south) -- node[left]{relay} (gw.south|-api.north);
+\draw[arr] (resp.south|-api.north) -- node[right]{alerts} (resp.south);
+\foreach \n in {db,st,rt,web}{\draw[arr] (\n.north|-api.south) -- (\n.north);}
+\end{tikzpicture}
+\caption{RESQORA architecture. The dashed path is the offline Bluetooth route, in which a nearby phone relays the SOS to the API.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{SOS Workflow}
+Fig.~\ref{fig:fsm} shows the SOS lifecycle. To avoid false alarms, the sender must hold the SOS button for 3~s and can then cancel during a 5-s countdown. The sender can edit the message (up to 300 characters; the default is ``I am here. Please come and help me.'') and attach one photo (up to 5~MB) or video (up to 30~s and 20~MB). The API rejects a second concurrent SOS from the same sender, stores the session, selects recipients (Section~\ref{sec:radius-method}) and creates one \emph{responder} row per recipient. A responder can move from alerted to responding or withdrawn, and from responding to arrived. While the SOS is active, the sender and responders see each other's positions, statuses and distances, and they can exchange messages of up to 500 characters in an SOS-scoped chat. The SOS ends when the sender ends it, or automatically after 24~h through a scheduled database job.
+
+Three supporting features complete the workflow. A \emph{safety timer} (e.g., ``walking home, 20 minutes'') stores its deadline on the server. If the user does not check in, a scheduled job raises an SOS from the last known location, so it still fires if the phone is lost or switched off. A \emph{nearest-help} card lists police stations and hospitals from OpenStreetMap and always shows a \emph{Call 112} button that does not depend on any third-party service. A \emph{read-only tracking link} with an unguessable token lets contacts without the app follow the incident in a browser. Saved emergency contacts whose phone numbers are linked to RESQORA accounts are alerted regardless of distance. For other contacts, the app opens the phone's SMS composer with the message prefilled; RESQORA does not use a paid SMS gateway.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\scriptsize,
+ st/.style={draw, rounded corners=6pt, minimum height=7mm, minimum width=13mm, align=center, fill=gray!8},
+ arr/.style={-{Stealth[length=1.5mm]}}]
+\node[st] (idle) at (0,0) {Safe};
+\node[st] (arm) at (20mm,0) {Armed\\(hold 3 s)};
+\node[st] (cd) at (40mm,0) {Countdown\\(5 s)};
+\node[st, fill=red!12] (act) at (62mm,0) {Active};
+\node[st] (end) at (62mm,-15mm) {Ended};
+\node[st] (timer) at (40mm,-15mm) {Safety timer\\expired};
+\draw[arr] (idle) -- (arm);
+\draw[arr] (arm) -- (cd);
+\draw[arr] (cd) -- node[above]{send} (act);
+\draw[arr] (cd.north) to[bend right=30] node[above]{cancel} (idle.north);
+\draw[arr] (act) -- node[right, align=left]{sender ends\\or 24 h} (end);
+\draw[arr] (timer.north east) -- node[left, pos=.6]{auto} (act.south west);
+\node[align=left, anchor=west] at (-6mm,-15mm) {Responder states:\\alerted $\to$ responding $\to$ arrived\\alerted / responding $\to$ withdrawn};
+\end{tikzpicture}
+\caption{SOS session and responder state machine as implemented.}
+\label{fig:fsm}
+\end{figure}
+
+\subsection{Radius-Based Recipient Selection}\label{sec:radius-method}
+Each user's last location fix is stored together with its timestamp. A user is a candidate only if the fix is less than 15~minutes old, so stale locations do not trigger alerts. The great-circle distance $d$ between the SOS location $(\phi_1,\lambda_1)$ and a candidate $(\phi_2,\lambda_2)$ is computed with the Haversine formula:
+\begin{align}
+h &= \sin^2\!\tfrac{\Delta\phi}{2}+\cos\phi_1\cos\phi_2\,\sin^2\!\tfrac{\Delta\lambda}{2}, \nonumber\\
+d &= 2R\,\operatorname{atan2}\!\left(\sqrt{h},\sqrt{1-h}\right),
+\label{eq:hav}
+\end{align}
+where $R = 6371$~km. A candidate is alerted if $d \le r$, where the radius $r$ defaults to 2~km and is clamped to $[0.1, 10]$~km. In the current implementation, the API fetches all fresh candidates and filters them in application code. Section~\ref{sec:load} shows that this is the main scaling limit.
+
+\subsection{Notification Delivery}
+Alerts reach recipients through three channels. First, a high-priority Expo push message is delivered through Firebase Cloud Messaging on Android, so alerts arrive while the app is closed. Second, a Supabase Realtime subscription delivers alerts while the app is in the foreground. Third, the app polls \texttt{/sos/incoming} on launch and on resume, so an alert missed while the user was offline is still shown. On Android, background delivery requires a Firebase-configured build and can be delayed by manufacturer battery optimizations. An SMS fallback for app users is not implemented.
+
+\subsection{Bluetooth Offline SOS and Gateway Relay}\label{sec:ble}
+When the sender has no connectivity, the app builds a version-1 SOS packet (Table~\ref{tab:packet}), validates it and saves it to on-device storage \emph{before} transmitting it. The receiving phone runs a GATT peripheral that advertises a RESQORA service UUID. On Android it runs as a foreground service, so it keeps receiving while the screen is locked. The sender connects as a GATT central and writes the packet as base64 frames of the form \texttt{i/n:data}. Each frame fits the default 20-byte ATT payload, so delivery does not depend on optional MTU negotiation (Fig.~\ref{fig:ble}). The receiver reassembles the frames per sending device. It tolerates out-of-order and duplicate frames, rejects conflicting duplicates, discards a partial transfer after 20~s of inactivity and accepts at most eight concurrent transfers. It then validates every field, persists the packet locally and calls \texttt{POST /sos/relay}.
+
+The server rejects any packet whose \texttt{hopCount} is not~0. It creates the SOS with the original sender as owner and the gateway user recorded separately. A unique index on the relay event ID makes the operation idempotent, so a retried or duplicated relay returns the existing session instead of creating a second one. The gateway reports progress back by writing a $\le$20-byte acknowledgement to a readable characteristic. The acknowledgement contains a 32-bit FNV-1a hash of the SOS ID, a status code (\texttt{R}eceived, \texttt{Q}ueued, \texttt{A}ccepted by server, e\texttt{X}pired) and, on acceptance, the server SOS ID in base~36. The sender polls this characteristic every second for up to 120~s. The sender shows ``delivered'' only after an \texttt{A} acknowledgement, never after a mere GATT write. Failed relays are retried every 30~s while the gateway app is open.
+
+\begin{table}[t]
+\centering
+\caption{RESQORA Bluetooth SOS packet, protocol version 1}
+\label{tab:packet}
+\footnotesize
+\begin{tabular}{@{}ll@{}}
+\toprule
+Field & Constraint \\
+\midrule
+\texttt{protocolVersion}, \texttt{packetType} & 1, \texttt{"SOS"} \\
+\texttt{sosId} & 8--100 chars, \texttt{[A-Za-z0-9\_-]} \\
+\texttt{originDeviceId} / \texttt{originUserId} & 8--128 chars / positive integer \\
+\texttt{originalLatitude}, \texttt{Longitude} & $[-90,90]$, $[-180,180]$ \\
+\texttt{locationAccuracyMeters} & $[0, 10^5]$ or null \\
+\texttt{locationCapturedAt}, \texttt{createdAt} & ISO-8601 timestamps \\
+\texttt{message} & $\le$300 characters \\
+\texttt{hopCount} & must be 0 (single hop) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\scriptsize, >=Stealth]
+\foreach \x/\n/\l in {0/s/Sender\\(offline), 2.7/g/Gateway\\phone, 5.4/a/RESQORA\\API, 7.6/r/Nearby\\responders}{
+ \node[draw, fill=gray!8, rounded corners=2pt, align=center, minimum width=12mm] (\n) at (\x,0) {\l};
+ \draw[densely dotted] (\x,-0.45) -- (\x,-5.6);}
+\draw[->] (0,-1.0) -- node[above]{frames $1/n \ldots n/n$} (2.7,-1.0);
+\node[font=\tiny, anchor=west, fill=white, inner sep=1pt] at (2.75,-1.35) {validate + store};
+\draw[->] (2.7,-1.8) -- node[above]{ack \texttt{R}} (0,-1.8);
+\draw[->] (2.7,-2.5) -- node[above]{POST /sos/relay} (5.4,-2.5);
+\node[font=\tiny, anchor=west, fill=white, inner sep=1pt] at (5.45,-2.85) {idempotent};
+\draw[->] (5.4,-3.3) -- node[above]{push} (7.6,-3.3);
+\draw[->] (5.4,-4.0) -- node[above]{server ID} (2.7,-4.0);
+\draw[->] (2.7,-4.6) -- node[above]{ack \texttt{A}+ID} (0,-4.6);
+\draw[->, dashed] (2.7,-5.3) -- node[above]{offline: \texttt{Q}, retry} (0,-5.3);
+\end{tikzpicture}
+\caption{Bluetooth store-then-relay sequence with end-to-end acknowledgement.}
+\label{fig:ble}
+\end{figure}
+
+\subsection{Incident-Scoped Access Model}\label{sec:access}
+Let $U$ be the set of users, $S$ the set of SOS sessions, $v(s)$ the sender of session $s$, $\sigma(s)\in\{\text{active},\text{ended}\}$ its status and $\rho(u,s)$ the state of user $u$'s responder row. Under the proposed model, user $u$ may read or act on the location, media and chat of $s$ if and only if
+\begin{equation}
+\begin{aligned}
+&\sigma(s)=\text{active}\;\wedge\;\big(u=v(s)\;\vee\\
+&\quad\rho(u,s)\in\{\text{alerted},\text{responding},\text{arrived}\}\big).
+\end{aligned}
+\label{eq:acl}
+\end{equation}
+Holders of the public link get read-only access under the same condition on $\sigma(s)$. Ending the SOS should therefore revoke all access at once, and the check must be made on the server, not by hiding interface elements. The authorization tests in Section~\ref{sec:privacy} measure how fully the implementation meets~(\ref{eq:acl}).
+
+\subsection{Responder Location, Vetting and Abuse}\label{sec:vetting}
+Finding recipients requires the server to know where potential responders are, not only where the sender is. In the current implementation, each user's \emph{latest} location fix overwrites the previous one, so no movement history is kept. A fix older than 15~minutes is ignored, and continuous background tracking runs only during an active SOS. Three gaps remain. First, there is no explicit opt-in ``available to help'' switch. Second, positions are stored at full precision rather than as coarse grid cells. Third, responders are not verified, which matters most for personal-safety incidents, where an attacker within 2~km could receive the sender's location. The planned mitigations are as follows. Users opt in to being available. Locations are stored at the level of 1-km grid cells, which is enough for recipient selection. Responders are verified through identity checks, following the police-verified model of 112 India~\cite{b22}. Before the sender accepts a responder, others see only an approximate location. Senders are rate-limited, and repeated false alarms carry penalties. Every SOS also offers direct escalation to 112. Battery impact has not yet been measured.
+
+\subsection{Legal Context}
+Locations, photos and videos are digital personal data under India's Digital Personal Data Protection Act, 2023~\cite{b26}. This requires consent, purpose limitation and erasure when the purpose ends, and the incident-scoped model in~(\ref{eq:acl}) is designed to support these duties. For the Accident category, Section~134A of the Motor Vehicles Act, inserted by the 2019 amendment, protects Good Samaritans who help road-accident victims from civil and criminal liability~\cite{b27}. RESQORA's responder onboarding can inform volunteers of this protection.
+
+\section{Evaluation Methodology}\label{sec:method}
+All measurements were run on the project's Node.js/Socket.io reference backend. It implements the same API contract and selection logic as the production Edge Function and was run against SQLite on a 2-vCPU Intel Xeon (2.3~GHz) host with 7~GB RAM and Node.js~22.23. Clients and server shared the loopback interface, so the timestamps $T_1$ (SOS submitted) and $T_3$ (alert received by a responder's socket) came from the same monotonic clock and needed no NTP synchronization. We report:
+\begin{align}
+L_{\text{notif}} &= T_3 - T_1, \label{eq:lat}\\
+L_{\text{all}} &= \max_{i\le N} T_3^{(i)} - T_1, \label{eq:latall}
+\end{align}
+where $L_{\text{notif}}$ is measured to the first responder and $L_{\text{all}}$ to the last of $N$ responders. Each configuration was run for 30 trials. Loopback results isolate server processing and fan-out. They exclude radio-access, push-service and device-wake delays, which remain to be measured on phones over Wi-Fi and 4G. The radius study and the index comparison were deterministic simulations in JavaScript using the same Haversine function~(\ref{eq:hav}). BLE protocol tests ran the app's own \texttt{protocol.js} module with the transport's 20-byte framing.
+
+\section{Results}\label{sec:results}
+\subsection{Functional Verification}
+The project's end-to-end suite (115 checks: authentication, radius inclusion and exclusion, SOS life cycle, media, responder actions, history, emergency contacts, tracking link, safety timer) and API-contract suite (25 checks) passed \textbf{140/140}.
+
+\subsection{Alert Latency}
+Table~\ref{tab:latency} shows that latency did not grow with the number of connected responders between 1 and 100. The median time to the first alert was 29.7--34.0~ms, and the 95th percentile of the time until \emph{all} responders were alerted was at most 58.3~ms.
+
+\begin{table}[t]
+\centering
+\caption{SOS-to-alert latency on loopback (ms, 30 trials per row)}
+\label{tab:latency}
+\begin{tabular}{@{}rcccccc@{}}
+\toprule
+& \multicolumn{2}{c}{HTTP response} & \multicolumn{2}{c}{$L_{\text{notif}}$ (first)} & \multicolumn{2}{c}{$L_{\text{all}}$ (last)} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+$N$ & p50 & p95 & p50 & p95 & p50 & p95 \\
+\midrule
+1   & 34.2 & 42.9 & 33.3 & 41.9 & 33.3 & 41.9 \\
+10  & 35.7 & 44.8 & 34.0 & 43.5 & 34.8 & 43.9 \\
+50  & 36.7 & 59.3 & 34.0 & 57.3 & 35.9 & 58.3 \\
+100 & 31.5 & 43.4 & 29.7 & 41.6 & 31.0 & 42.9 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Radius Experiment}\label{sec:radius}
+Users were placed uniformly over a 904~km$^2$ area of Bengaluru ($12.85$--$13.10^\circ$N, $77.45$--$77.75^\circ$E) at densities $\rho$ of 0.1--5 opted-in responders/km$^2$. For each density and radius, 500 incidents were placed at least 3~km from the boundary. Table~\ref{tab:radius} and Fig.~\ref{fig:radius} show the results. The simulated means match the expected count $\rho\pi r^2$, and the share of incidents with no responder in range matches the Poisson prediction
+\begin{equation}
+P_0(r)=e^{-\rho\pi r^2}.
+\label{eq:p0}
+\end{equation}
+No single radius suits all densities. At 0.1 users/km$^2$, a 2-km radius leaves 25.8\% of incidents with no one to alert. At 5 users/km$^2$, the same radius alerts 62 people on average, which risks alert fatigue and low acceptance~\cite{b7,b19}. Solving~(\ref{eq:p0}) for a target miss probability $\varepsilon$ gives a density-adaptive radius:
+\begin{equation}
+r^{*}=\min\!\left(10,\;\max\!\left(0.1,\;\sqrt{\frac{\ln(1/\varepsilon)}{\pi\hat\rho}}\right)\right)\ \text{km},
+\label{eq:adapt}
+\end{equation}
+where $\hat\rho$ is the local density of fresh, opted-in users and the bounds are the API's existing range limits. With $\varepsilon=0.05$, $r^*\approx3.1$~km at $\hat\rho=0.1$, $0.98$~km at $\hat\rho=1$ and $0.44$~km at $\hat\rho=5$, giving about three expected recipients in each case.
+
+\begin{table}[t]
+\centering
+\caption{Mean users alerted / \% of incidents with no one in range (500 simulated incidents per cell)}
+\label{tab:radius}
+\begin{tabular}{@{}rcccc@{}}
+\toprule
+$\rho$ (users/km$^2$) & $r$ = 0.5 km & 1 km & 2 km & 3 km \\
+\midrule
+0.1  & 0.1 / 90.6 & 0.4 / 69.8 & 1.4 / 25.8 & 2.9 / 2.6 \\
+0.25 & 0.1 / 86.4 & 0.8 / 40.4 & 3.0 / 3.0  & 6.8 / 0.0 \\
+0.5  & 0.4 / 68.8 & 1.4 / 26.6 & 6.0 / 0.0  & 13.5 / 0.0 \\
+1    & 0.8 / 43.2 & 3.1 / 4.2  & 12.2 / 0.0 & 27.4 / 0.0 \\
+2    & 1.6 / 19.4 & 6.3 / 0.2  & 25.3 / 0.0 & 56.5 / 0.0 \\
+5    & 3.8 / 1.6  & 15.4 / 0.0 & 62.3 / 0.0 & 139.5 / 0.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=\columnwidth, height=50mm, xlabel={Alert radius $r$ (km)}, ylabel={Incidents with no responder (\%)},
+ xmin=0.4, xmax=3.1, ymin=-3, ymax=100, xtick={0.5,1,2,3}, grid=major, grid style={gray!20},
+ legend style={font=\scriptsize, at={(0.98,0.98)}, anchor=north east, draw=none, fill=white, fill opacity=0.85, text opacity=1},
+ tick label style={font=\scriptsize}, label style={font=\scriptsize}]
+\addplot[black, mark=*, mark size=1.4pt] coordinates {(0.5,90.6)(1,69.8)(2,25.8)(3,2.6)};
+\addplot[black, dashed, mark=square*, mark size=1.4pt] coordinates {(0.5,86.4)(1,40.4)(2,3.0)(3,0)};
+\addplot[black!60, mark=triangle*, mark size=1.8pt] coordinates {(0.5,68.8)(1,26.6)(2,0)(3,0)};
+\addplot[black!60, dashed, mark=diamond*, mark size=1.8pt] coordinates {(0.5,43.2)(1,4.2)(2,0)(3,0)};
+\addplot[gray, dotted, thick, domain=0.4:3.1, samples=60] {100*exp(-0.1*pi*x^2)};
+\legend{$\rho=0.1$, $\rho=0.25$, $\rho=0.5$, $\rho=1$, {Eq.~(\ref{eq:p0}), $\rho=0.1$}}
+\end{axis}
+\end{tikzpicture}
+\caption{Simulated probability that no user is in range, by radius and density (users/km$^2$). The dotted curve is the Poisson prediction~(\ref{eq:p0}) for $\rho=0.1$.}
+\label{fig:radius}
+\end{figure}
+
+\subsection{Radius-Query Load}\label{sec:load}
+We seeded 5,002 users across the study area, all marked online, and loaded the authenticated \texttt{/nearby} endpoint (2-km radius, 154 users matched) for 10~s at each concurrency level (Table~\ref{tab:load}). Throughput stayed at about 200 requests/s at every level, which means the server was saturated. Above 50 connections, tail latency exceeded 2~s and requests began to time out (1.9\% of requests at 100 connections, 20.3\% at 400). The highest concurrency with no errors was 50 connections. With the same server and an empty candidate set, throughput was about 5,700--6,200 requests/s. The full scan of candidates, not the HTTP stack, is therefore the bottleneck. The production Edge Function uses the same fetch-then-filter pattern, so the 10,000-concurrent-user design target has \emph{not} been demonstrated.
+
+Table~\ref{tab:index} compares the current full Haversine scan with a 1-km grid-cell index that examines only cells within the radius. Both returned identical results over 200 queries, and the index was 4.6--12.9$\times$ faster. A production implementation should push this into the database, for example with a PostGIS \texttt{geography} column, a GiST index and an \texttt{ST\_DWithin} query, or with a geohash or H3 cell column. The same coarse cells also implement the privacy mitigation proposed in Section~\ref{sec:vetting}.
+
+\begin{table}[t]
+\centering
+\caption{\texttt{/nearby} load test, 5,002 online users, 10 s per level}
+\label{tab:load}
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+Connections & Req/s & p50 (ms) & p97.5 (ms) & p99 (ms) & Timeouts \\
+\midrule
+10  & 186 & 50  & 97    & 108   & 0 / 1,858 \\
+50  & 201 & 233 & 315   & 2,128 & 0 / 2,010 \\
+100 & 198 & 215 & 726   & 5,027 & 38 / 1,980 \\
+200 & 186 & 201 & 1,454 & 5,564 & 139 / 1,857 \\
+400 & 168 & 216 & 2,134 & 5,819 & 342 / 1,683 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Per-query cost of a 2-km radius search (mean of 200 queries)}
+\label{tab:index}
+\begin{tabular}{@{}rccc@{}}
+\toprule
+Users & Full scan (ms) & 1-km grid index (ms) & Speed-up \\
+\midrule
+5,000   & 0.195  & 0.015 & 12.9$\times$ \\
+50,000  & 1.828  & 0.255 & 7.2$\times$ \\
+500,000 & 19.508 & 4.265 & 4.6$\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Privacy and Authorization}\label{sec:privacy}
+Table~\ref{tab:privacy} lists ten tests run against the reference backend. Six passed: unauthenticated and forged-token requests were rejected, users outside the radius were denied, and only the sender could end the SOS. Four failed, and each failure maps to a concrete fix. P7 and P8: responder rows are not checked against $\sigma(s)$, so ended incidents remain readable; the fix is to enforce~(\ref{eq:acl}) on every read. P9: the public tracking endpoint still returns coordinates after closure; the fix is to return only the status once the SOS has ended. P10: the legacy socket handshake accepted a bare user ID; the fix is to require the signed token. A static review of the production Edge Function found that SOS-chat routes and responder actions correctly enforce~(\ref{eq:acl}), media stay in a private bucket and the service-role key never reaches the client. It also found three gaps. First, \texttt{GET /sos/:id} performs no participant check. Second, \texttt{/nearby} returns names and distances of users up to 10~km away, which enables trilateration. Third, \texttt{/sos/relay} trusts the \texttt{originUserId} carried in the packet, so a gateway could raise an SOS in another user's name. The planned fix for the third gap is for each device to sign its packets with a key registered to its account, and for the server to verify the signature before accepting a relay.
+
+\begin{table}[t]
+\centering
+\caption{Authorization tests on the reference backend}
+\label{tab:privacy}
+\begin{tabular}{@{}llcc@{}}
+\toprule
+ID & Test & Expected & Result \\
+\midrule
+P1 & Read SOS without token & 401 & Pass \\
+P2 & Read SOS with forged token & 401 & Pass \\
+P3 & Out-of-range user reads active SOS & 403 & Pass \\
+P4 & Alerted responder reads active SOS & 200 & Pass \\
+P5 & Stranger marks arrival & 403 & Pass \\
+P6 & Responder ends sender's SOS & 403 & Pass \\
+P7 & Responder reads SOS after closure & 403/410 & \textbf{Fail} (200) \\
+P8 & Alerted user reads SOS after closure & 403/410 & \textbf{Fail} (200) \\
+P9 & Public link after closure & no coords. & \textbf{Fail} \\
+P10 & Socket opened with bare user ID & rejected & \textbf{Fail} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Bluetooth Protocol}
+Table~\ref{tab:frames} shows that a typical SOS needs 41--69 frames, or 147 for a 300-character Devanagari message, because non-ASCII characters take more bytes in UTF-8. Assuming one acknowledged write per 30-ms connection interval, a 44-frame packet would take about 1.3~s to transfer. This is an analytical estimate; on-device timing has not yet been measured.
+
+In 1,000 randomized transfers with shuffled and duplicated frames, 979 reassembled correctly. All 21 failures had the same cause. When the frame boundary splits the base64 padding, the final frame carries only ``\texttt{=}'' or ``\texttt{==}'', and the receiver's frame pattern requires at least one data character, so it rejected the frame. A sweep of every message length from 0 to 300 reproduced the defect deterministically for 14 of 301 lengths (4.7\%), even with in-order delivery. In those cases the SOS would silently never reach the gateway. Allowing a padding-only final frame fixed the defect: 1,000/1,000 randomized transfers and 0/301 lengths failed. The fault-injection cases behaved as specified. A missing frame yielded no packet, and conflicting duplicates, malformed headers, \texttt{hopCount}=1, out-of-range latitudes and 301-character messages were all rejected.
+
+\begin{table}[t]
+\centering
+\caption{BLE frames required per SOS packet (20-byte writes)}
+\label{tab:frames}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Message & JSON (B) & Frames & Wire bytes \\
+\midrule
+Empty & 422 & 41 & 801 \\
+Default (35 chars) & 457 & 44 & 867 \\
+150 chars & 572 & 55 & 1,085 \\
+300 chars, ASCII & 722 & 69 & 1,369 \\
+300 chars, Devanagari & 1,322 & 147 & 2,832 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Discussion}
+Server-side alerting is fast and does not slow down as more responders are alerted, so end-to-end latency in deployment will depend mainly on push delivery and device state. The radius results show that recipient selection is a density problem rather than a fixed constant, which agrees with the wide range of radii reported in~\cite{b8}. Together with the low acceptance rates reported for alerted volunteers~\cite{b19}, this suggests targeting a few likely responders rather than many. Finally, the four authorization failures, the relay-spoofing gap and the BLE framing defect show why the model in~(\ref{eq:acl}) must be checked by tests and not assumed from the design.
+
+\section{Limitations}
+Latency and load were measured on a single host over loopback, so the results isolate server behavior and do not reflect cellular or push-service delays. On-device latency over Wi-Fi and 4G with synchronized clocks, battery impact, and a usability study with the System Usability Scale and observed acceptance rates have not yet been measured. The radius study assumes a uniform spatial distribution, whereas real users cluster. The Bluetooth path is limited to a single hop to an Android gateway that has the app installed. iOS peripheral mode is not supported. The authorization and relay-spoofing gaps identified above remain open until the fixes are deployed and retested. Real-world deployment also requires legal, safety and operational review beyond an academic prototype.
+
+\section{Future Implementation}\label{sec:future}
+Fig.~\ref{fig:future} summarizes the planned extensions, which all build on the SOS session as the central record.
+
+\emph{1) Multi-hop relay with media.} The packet already carries a \texttt{hopCount} field. Multi-hop relay will forward packets in a bounded, store-carry-forward manner with a hop limit, deduplicate them by SOS ID and send chunked media with per-chunk hashes, so an alert can cross several phones in low-network areas~\cite{b24,b25}.
+
+\emph{2) Verified volunteer teams and local camps.} Volunteers will be verified through identity checks, as in the 112 India volunteer model~\cite{b22}. They will form teams with roles such as first aid, transport and women's safety, and fixed community ``camps'' will act as always-on responder and gateway nodes. Predictive selection based on past response behavior~\cite{b20} and the adaptive radius~(\ref{eq:adapt}) will decide who is alerted.
+
+\emph{3) Evidence package for police.} With the sender's consent, the system will produce a tamper-evident record of each incident. It will include server timestamps, location trace, media and chat, with each item hashed (SHA-256) into a signed manifest, so authorities can check that nothing was altered. Retention will follow the DPDP Act~\cite{b26}.
+
+\emph{4) Live video feed.} Short, adaptive-bitrate live video will be streamed from the sender to accepted responders and, optionally, to authorities, under the same incident-scoped access rule~(\ref{eq:acl}).
+
+\emph{5) Risk heatmap.} Incident locations will be aggregated with kernel density estimation, which predicted crime hotspots more accurately than area-based thematic maps~\cite{b28}. Older incidents will be down-weighted over time, and a cell will be shown only after a minimum number of independent reports, which avoids identifying individual incidents and reduces the risk of stigmatizing neighborhoods.
+
+\emph{6) Detection of manipulated media.} Deep-learning detectors~\cite{b29} will flag likely manipulated photos and videos before they reach responders. A flagged item will be labeled for the responder rather than silently blocked.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\scriptsize,
+ hub/.style={circle, draw, thick, fill=red!12, minimum size=11mm, align=center},
+ sp/.style={draw, rounded corners=2pt, fill=gray!8, align=center, text width=19mm, minimum height=7mm}]
+\node[hub] (h) {SOS\\session};
+\foreach \a/\t in {90/{Evidence package\\for police}, 30/{Live video\\feed}, -30/{Multi-hop relay\\with media}, -90/{Fake-media\\detection}, -150/{Volunteer teams\\\& camps}, 150/{Risk\\heatmap}}{
+ \node[sp] (n\a) at (\a:22mm) {\t};
+ \draw[thick, -{Stealth[length=1.4mm]}] (h) -- (n\a);}
+\end{tikzpicture}
+\caption{Planned extensions around the SOS session.}
+\label{fig:future}
+\end{figure}
+
+\section{Conclusion}
+RESQORA is an implemented community emergency platform. It alerts nearby registered users, records whether they accept and arrive, coordinates them through live location, media and chat, and can reach the server through a Bluetooth gateway when the sender is offline. Its server alerted up to 100 connected responders within a few tens of milliseconds and passed all 140 functional checks. Testing also produced findings that a design-only description would have missed: a fixed 2-km radius both misses responders at low density and over-alerts at high density; a full-scan radius query does not scale; four authorization gaps leave incident data readable after closure; and a BLE framing defect silently dropped 4.7\% of message lengths. Each finding comes with a measured or specified fix: a density-adaptive radius, a spatial index, enforcement of the incident-scoped access rule on every read, signed relay packets and a corrected framing rule. The next step is a field study on phones that measures delivery latency, acceptance and usability.
+
+\section*{Acknowledgment}
+The authors thank the Department of Artificial Intelligence and Data Science, RNS Institute of Technology, Bengaluru, for academic support and project guidance.
+
+\begin{thebibliography}{00}
+\bibitem{b1} M. Romano, T. Onorati, I. Aedo, and P. Díaz, ``Designing mobile applications for emergency response: Citizens acting as human sensors,'' \emph{Sensors}, vol. 16, no. 3, Art. no. 406, 2016, doi: 10.3390/s16030406.
+\bibitem{b2} M. Weinlich, P. Kurz, M. B. Blau, F. Walcher, and S. Piatek, ``Significant acceleration of emergency response using smartphone geolocation data and a worldwide emergency call support system,'' \emph{PLoS ONE}, vol. 13, no. 5, e0196336, 2018, doi: 10.1371/journal.pone.0196336.
+\bibitem{b3} H. Schakow, M. L. Larsen, and F. L. Henriksen, ``Emergency dispatch, FirstAED global positioning of first responders with distinct roles---A solution to reduce the response times and ensuring early defibrillation in the rural area Langeland,'' \emph{Scand. J. Trauma Resusc. Emerg. Med.}, vol. 23, suppl. 1, Art. no. A4, 2015, doi: 10.1186/1757-7241-23-S1-A4.
+\bibitem{b4} C. M. Smith, M. H. Wilson, A. Ghorbangholi, C. Hartley-Sharpe, C. Gwinnutt, B. Dicker, and G. D. Perkins, ``The use of trained volunteers in the response to out-of-hospital cardiac arrest---The GoodSAM experience,'' \emph{Resuscitation}, vol. 121, pp. 123--126, 2017, doi: 10.1016/j.resuscitation.2017.10.020.
+\bibitem{b5} L. Andelius \emph{et al.}, ``Smartphone activation of citizen responders to facilitate defibrillation in out-of-hospital cardiac arrest,'' \emph{J. Amer. Coll. Cardiol.}, vol. 76, no. 1, pp. 43--53, 2020, doi: 10.1016/j.jacc.2020.04.073.
+\bibitem{b6} A. Auricchio \emph{et al.}, ``Real-life time and distance covered by lay first responders alerted by means of smartphone-application: Implications for early initiation of cardiopulmonary resuscitation and access to automatic external defibrillators,'' \emph{Resuscitation}, vol. 141, pp. 182--187, 2019, doi: 10.1016/j.resuscitation.2019.05.023.
+\bibitem{b7} C. M. Smith, R. Lall, R. T. Fothergill, R. Spaight, and G. D. Perkins, ``The effect of the GoodSAM volunteer first-responder app on survival to hospital discharge following out-of-hospital cardiac arrest,'' \emph{Eur. Heart J. Acute Cardiovasc. Care}, vol. 11, no. 1, pp. 20--31, 2022, doi: 10.1093/ehjacc/zuab103.
+\bibitem{b8} A. Valeriano, S. Van Heer, F. de Champlain, and S. C. Brooks, ``Crowdsourcing to save lives: A scoping review of bystander alert technologies for out-of-hospital cardiac arrest,'' \emph{Resuscitation}, vol. 158, pp. 94--121, 2021, doi: 10.1016/j.resuscitation.2020.10.035.
+\bibitem{b9} M. L. Tan, R. Prasanna, K. Stock, E. Hudson-Doyle, G. Leonard, and D. Johnston, ``Mobile applications in crisis informatics literature: A systematic review,'' \emph{Int. J. Disaster Risk Reduction}, vol. 24, pp. 297--311, 2017, doi: 10.1016/j.ijdrr.2017.06.009.
+\bibitem{b10} V. Sukhwani and R. Shaw, ``Operationalizing crowdsourcing through mobile applications for disaster management in India,'' \emph{Progress in Disaster Science}, vol. 5, Art. no. 100052, 2020, doi: 10.1016/j.pdisas.2019.100052.
+\bibitem{b18} M. Gaziel-Yablowitz and D. G. Schwartz, ``A review and assessment framework for mobile-based emergency intervention apps,'' \emph{ACM Comput. Surv.}, vol. 51, no. 1, Art. no. 15, 2018, doi: 10.1145/3145846.
+\bibitem{b19} B. Haskins \emph{et al.}, ``A binational survey of smartphone activated volunteer responders for out-of-hospital cardiac arrest: Availability, interventions, and post-traumatic stress,'' \emph{Resuscitation}, vol. 169, pp. 67--75, 2021, doi: 10.1016/j.resuscitation.2021.10.030.
+\bibitem{b21} PulsePoint Foundation, ``PulsePoint Respond.'' [Online]. Available: https://www.pulsepoint.org (accessed Nov. 16, 2026).
+\bibitem{b20} M. Khalemsky \emph{et al.}, ``Predictive dispatch of volunteer first responders: Algorithm development and validation,'' \emph{JMIR mHealth uHealth}, vol. 11, e41551, 2023, doi: 10.2196/41551.
+\bibitem{b22} Ministry of Home Affairs, Govt. of India, ``Emergency Response Support System (ERSS) -- 112 India.'' [Online]. Available: https://112.gov.in (accessed Nov. 16, 2026).
+\bibitem{b23} Delhi Police, ``Himmat Plus,'' mobile application. [Online]. Available: https://apps.apple.com/us/app/id1337677961 (accessed Nov. 16, 2026).
+\bibitem{b11} A. Ravi Shankar, J. L. Fernandez-Marquez, B. Pernici, G. Scalia, M. R. Mondardini, and G. Di Marzo Serugendo, ``CROWD4EMS: A crowdsourcing platform for gathering and geolocating social media content in disaster response,'' \emph{Int. Arch. Photogramm. Remote Sens. Spatial Inf. Sci.}, vol. XLII-3/W8, pp. 331--340, 2019, doi: 10.5194/isprs-archives-XLII-3-W8-331-2019.
+\bibitem{b12} J. Pánek, L. Marek, V. Pászto, and J. Valůch, ``The Crisis Map of the Czech Republic: The nationwide deployment of an Ushahidi application for disasters,'' \emph{Disasters}, vol. 41, no. 4, pp. 649--671, 2017, doi: 10.1111/disa.12221.
+\bibitem{b13} A. Hunt and D. Specht, ``Crowdsourced mapping in crisis zones: Collaboration, organisation and impact,'' \emph{J. Int. Humanitarian Action}, vol. 4, Art. no. 1, 2019, doi: 10.1186/s41018-018-0048-1.
+\bibitem{b14} M. Tavra, I. Racetin, and J. Peroš, ``The role of crowdsourcing and social media in crisis mapping: A case study of a wildfire reaching Croatian City of Split,'' \emph{Geoenvironmental Disasters}, vol. 8, Art. no. 10, 2021, doi: 10.1186/s40677-021-00181-3.
+\bibitem{b15} G. Ghinita, K. Nguyen, M. Maruseac, and C. Shahabi, ``A secure location-based alert system with tunable privacy-performance trade-off,'' \emph{GeoInformatica}, vol. 24, no. 4, pp. 951--985, 2020, doi: 10.1007/s10707-020-00410-1.
+\bibitem{b16} J. Simão, C. Ribeiro, P. Ferreira, and L. Veiga, ``Jano: Location-privacy enforcement in mobile and pervasive environments through declarative policies,'' \emph{J. Internet Serv. Appl.}, vol. 3, pp. 291--310, 2012, doi: 10.1007/s13174-012-0065-z.
+\bibitem{b17} N. F. A. Budi, H. R. Adnan, F. Firmansyah, A. N. Hidayanto, S. Kurnia, and B. Purwandari, ``Why do people want to use location-based application for emergency situations? The extension of UTAUT perspectives,'' \emph{Technol. Soc.}, vol. 65, Art. no. 101480, 2021, doi: 10.1016/j.techsoc.2020.101480.
+\bibitem{b24} D. G. Reina, M. Askalani, S. L. Toral, F. Barrero, E. Asimakopoulou, and N. Bessis, ``A survey on multihop ad hoc networks for disaster response scenarios,'' \emph{Int. J. Distrib. Sens. Netw.}, vol. 11, no. 10, Art. no. 647037, 2015, doi: 10.1155/2015/647037.
+\bibitem{b25} S. M. Darroudi and C. Gomez, ``Bluetooth Low Energy mesh networks: A survey,'' \emph{Sensors}, vol. 17, no. 7, Art. no. 1467, 2017, doi: 10.3390/s17071467.
+\bibitem{b26} \emph{The Digital Personal Data Protection Act, 2023}, Act No. 22 of 2023, Gazette of India, Aug. 11, 2023.
+\bibitem{b27} \emph{The Motor Vehicles (Amendment) Act, 2019}, Act No. 32 of 2019, Sec. 134A (Protection of Good Samaritans), Gazette of India, Aug. 9, 2019.
+\bibitem{b28} S. Chainey, L. Tompson, and S. Uhlig, ``The utility of hotspot mapping for predicting spatial patterns of crime,'' \emph{Security J.}, vol. 21, no. 1--2, pp. 4--28, 2008, doi: 10.1057/palgrave.sj.8350066.
+\bibitem{b29} M. S. Rana, M. N. Nobi, B. Murali, and A. H. Sung, ``Deepfake detection: A systematic literature review,'' \emph{IEEE Access}, vol. 10, pp. 25494--25513, 2022, doi: 10.1109/ACCESS.2022.3154404.
+\end{thebibliography}
+
+\end{document}
